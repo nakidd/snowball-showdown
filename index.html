@@ -9,7 +9,7 @@
 :root[data-theme="dark"]{--bg:#0e1730;--ink:#eef3ff;color-scheme:dark}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
-canvas{max-width:96%;max-height:90%;aspect-ratio:2/3;height:720px;min-height:0;border-radius:14px;touch-action:none}
+canvas{width:min(96%,480px,60vh);width:min(96%,480px,60dvh);height:auto;aspect-ratio:2/3;flex:none;border-radius:14px;touch-action:none}
 p{margin:0;text-align:center;padding:0 12px}
 #shop,#menu{position:fixed;inset:0;margin:auto;width:min(86%,320px);height:max-content;max-height:90%;overflow:auto;background:var(--bg);border:3px solid #6f93c9;border-radius:14px;padding:16px;text-align:center}
 #shop[hidden],#menu[hidden]{display:none}
@@ -29,6 +29,7 @@ p{margin:0;text-align:center;padding:0 12px}
 <script>
 const c=document.getElementById('c'),keys={};
 let x=c.getContext('2d');
+c.width=1440;c.height=2160;x.scale(3,3);
 let best=0;try{best=+localStorage.getItem('best')||0}catch(e){}
 const fresh=()=>({level:1,coins:0,gun:1,hp:3,pet:-1,pets:[],wpn:0,skin:0,hat:0,gift:0,turn:0,jump:0,magnet:0,own:['w0','s0','h0']});
 const PETS=[['Common Penguin','#44506b'],['Rare Fox','#f08a24'],['Epic Owl','#8b55d9'],['Legendary Dragon','#f5b800']];
@@ -105,6 +106,8 @@ for(const d of[-5,5]){dot('#fff',a+d,b-3,i===2?5:3);dot('#000',a+d,b-3,1.8)}
 rect('#ffd84d',a-3,b+2,6,4)}
 function hero(a,b,skin,hat){
 rect(ITEMS.s[1][skin][2],a-17,b-4,34,32);dot('#f2c29b',a,b-14,15);dot('#17233f',a-5,b-14,2.5);dot('#17233f',a+5,b-14,2.5);
+hatAt(a,b,hat)}
+function hatAt(a,b,hat){
 if(hat<2){rect('#d93a4a',a-14,b-32,28,11);dot('#fff',a+(hat?15:0),b-(hat?26:34),6);if(hat)rect('#fff',a-16,b-23,32,5)}
 else if(hat===2){rect('#222',a-11,b-44,22,21);rect('#222',a-18,b-26,36,5)}
 else{rect('#f5b800',a-14,b-31,28,9);for(const d of[-10,0,10])dot('#f5b800',a+d,b-33,5)}}
@@ -113,8 +116,8 @@ if(w===1){rect('#35b6e8',a-4,b-12,8,24);rect('#fff',a-1,b-10,3,18)}
 else if(w===2){rect('#fff',a-4,b-11,8,22);for(const d of[-8,2])rect('#d93a4a',a-4,b+d,8,5)}
 else{dot('#6f93c9',a,b,w===3?19:8);dot('#fff',a,b,w===3?16:6)}}
 function card(label,draw,on,off,click){
-const el=document.createElement('button'),cv=document.createElement('canvas');cv.width=cv.height=64;
-const main=x;x=cv.getContext('2d');draw();x=main;
+const el=document.createElement('button'),cv=document.createElement('canvas');cv.width=cv.height=192;
+const main=x;x=cv.getContext('2d');x.scale(3,3);draw();x=main;
 el.append(cv,label);el.className=on?'on':'';el.disabled=off;el.onclick=click;$('grid').append(el)}
 function up(name,key,max,cost,draw){const v=save[key],p=cost(v);
 card(name+' '+v+(v<max?', '+p+' coins':' (max)'),draw,false,v>=max||save.coins<p,()=>{save.coins-=p;save[key]++;keep();shop()})}
@@ -156,7 +159,8 @@ $('back').onclick=()=>menu('Snowball Showdown');
 $('how').onclick=()=>$('help').hidden=!$('help').hidden;
 $('wipe').onclick=()=>{save=fresh();keep();reset();menu('Snowball Showdown')};
 menu('Snowball Showdown');
-function dot(col,a,b,r){x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function dot(col,a,b,r){x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.fill();
+if(r>9&&col[0]==='#'){const g=x.createRadialGradient(a-r*.35,b-r*.35,1,a,b,r);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,20,60,.3)');x.fillStyle=g;x.fill()}}
 function rect(col,a,b,w,h){x.fillStyle=col;x.fillRect(a,b,w,h)}
 function text(s,size,a,b,al){x.font='700 '+size+'px system-ui';x.textAlign=al||'center';x.fillStyle='#17233f';x.fillText(s,a,b)}
 function grad(a,b){const g=x.createLinearGradient(0,0,0,720);g.addColorStop(0,a);g.addColorStop(1,b);return g}
@@ -166,22 +170,25 @@ function bar(a,b,w,f){rect('#17233f',a-2,b-2,w+4,12);rect(f>.5?'#35c46a':f>.25?'
 function draw(){
 rect(grad('#a9cdf5','#f4f9ff'),0,0,480,720);
 for(let i=0;i<8;i++){const y=(i*110+time*40)%880-80;pine(i%2?462:18,y,.6)}
-for(let i=0;i<30;i++)dot('#fff',(i*137)%480,(i*89+time*70)%720,i%3+2);
+snow(Math.sin(performance.now()/2000)*90,90);
 for(const s of shots)ammo(s.w||0,s.x,s.y);
-for(const f of foes){const r=f.r;
+for(const f of foes){const r=f.r,n=performance.now()/160+(f.p||0);
+x.save();x.translate(f.x,f.y);x.rotate(Math.sin(n)*.13);x.scale(1+Math.sin(n*2)*.04,1-Math.sin(n*2)*.04);x.translate(-f.x,-f.y);
+for(const d of[-1,1])line('#6b4226',4,f.x+d*r*.8,f.y,f.x+d*r*1.45,f.y-8+Math.sin(n*1.5+d)*9);
 dot('rgba(0,0,40,.15)',f.x+5,f.y+r*.6,r*.9);
 if(f.type==='penguin'){dot('#26334f',f.x,f.y,r);dot('#fff',f.x,f.y+5,r*.65)}
 else{dot('#8aa6d1',f.x,f.y,r+2);dot(f.type==='fast'?'#aee6ff':'#fff',f.x,f.y,r);rect('#17233f',f.x-r*.7,f.y-r-10,r*1.4,10)}
 for(const d of[-.35,.35])dot(f.boss?'#d93a4a':'#000',f.x+r*d,f.y-r*.2,f.boss?7:3);
 tri('#f08a24',f.x,f.y+r*.4,5,-10);
+x.restore();
 if(f.hp<f.max)bar(f.x-r,f.y-r-22,r*2,f.hp/f.max)}
 for(const b of balls){dot('#1d6fa8',b.x,b.y,11);dot('#8fe0ff',b.x,b.y,8)}
 for(const g of gifts){rect(g.heal?'#35c46a':'#d93a4a',g.x-15,g.y-15,30,30);rect('#fff',g.x-3,g.y-10,6,20);rect('#fff',g.x-10,g.y-3,20,6)}
 for(const p of bits)dot('#fff',p.x,p.y,p.t*9);
-if(safe<=0||Math.floor(safe*10)%2)hero(px,py,save.skin,save.hat);
+if(safe<=0||Math.floor(safe*10)%2){const n=performance.now()/110;line('#17233f',6,px-8,py+26,px-9,py+40+Math.sin(n)*4);line('#17233f',6,px+8,py+26,px+9,py+40-Math.sin(n)*4);hero(px,py+Math.sin(n*2)*2,save.skin,save.hat);line('#f2c29b',6,px+14,py+4,px+24,py-8-Math.abs(Math.sin(n))*14)}
 if(save.pet>=0)drawPet(save.pet,px+36,py+8);
 text('Level '+save.level+' ⛄ '+Math.min(kills,need)+'/'+need,22,16,34,'left');text('Coins '+save.coins,18,16,60,'left');
-text('Health',16,464,28,'right');bar(314,38,150,lives/save.hp);
+hearts(lives);
 if(combo>1)text('Combo x'+combo,22,240,90);
 }
 let sk,held={};
@@ -195,18 +202,27 @@ if(!TR[k])return;
 if(sk.h===0){sk.v=650+save.jump*60;sk.h=1}
 else if(!(sk.a[k]>0)){sk.a[k]=TR[k][0];sk.n[k]=(sk.n[k]||0)+1}}
 function down(e){const r=c.getBoundingClientRect(),a=(e.clientX-r.left)*480/r.width,b=(e.clientY-r.top)*720/r.height;
+if(b<60&&a>175&&a<305){endSki();return}
 const k=b>600?BTN[Math.floor(a/80)]:'Flip';held[e.pointerId]=k;act(k)}
 for(const n of['pointerup','pointercancel'])c.addEventListener(n,e=>delete held[e.pointerId]);
 function spawnRow(){
 const at=()=>Math.random()*1300-650,r=Math.random(),a=at();
-if(r<.3){sk.obs.push({k:'ramp',x:a,z:2800});for(let i=0;i<5;i++)sk.obs.push({k:'coin',x:a,z:3200+i*170,h:[180,300,340,300,180][i]})}
+if(r<.12){sk.obs.push({k:'boost',x:a,z:2800});for(let i=0;i<7;i++)sk.obs.push({k:'coin',x:a,z:3300+i*380,h:[900,1600,2100,2230,2100,1600,900][i]})}
+else if(r<.25)sk.obs.push({k:'rail',x:a,z:2800,len:1100});
+else if(r<.32){for(let i=0;i<7;i++)sk.obs.push({k:'tunnel',x:a*.4,z:2800+i*190},{k:'coin',x:a*.4,z:2800+i*190,h:0});sk.next=1600;return}
+else if(r<.5){sk.obs.push({k:'ramp',x:a,z:2800});for(let i=0;i<5;i++)sk.obs.push({k:'coin',x:a,z:3200+i*270,h:[400,650,800,650,400][i]})}
 else for(let i=0;i<5;i++)sk.obs.push({k:'coin',x:a+Math.sin(i)*90,z:2800+i*130,h:0});
 for(let i=0;i<2;i++){const b=at();if(Math.abs(b-a)>200)sk.obs.push({k:Math.random()<.6?'tree':'rock',x:b,z:2900+i*250})}
 }
+const curve=d=>600*Math.sin(d/1500)+300*Math.sin(d/700),elev=d=>700*Math.sin(d/1500)+220*Math.sin(d/650);
+const slope=d=>(elev(d+50)-elev(d-50))/100,flakes=Array.from({length:110},()=>({x:Math.random()*480,y:Math.random()*720,z:.3+Math.random()}));
+function snow(wind,fall){const n=performance.now()/1000;for(const f of flakes){
+f.x=(f.x+(wind+Math.sin(n*2+f.z*9)*30)*f.z/60+480)%480;f.y=(f.y+fall*f.z/60)%720;dot('rgba(255,255,255,.85)',f.x,f.y,f.z*3)}}
 function skiStep(t){
 sk.time-=t;sk.safe-=t;sk.mt-=t;sk.speed=Math.min(1300,sk.speed+5*t);
-const m=sk.speed*t,on=Object.values(held);sk.dist+=m;sk.next-=m;
-if(sk.next<=0){spawnRow();sk.next=600}
+const m=sk.speed*t*(1-slope(sk.dist)*.7),bend=(curve(sk.dist+200)-2*curve(sk.dist)+curve(sk.dist-200))/40000;
+sk.x-=bend*sk.speed*sk.speed*t*.18;sk.bend=bend;on=Object.values(held);sk.dist+=m;sk.next-=m;
+if(sk.next<=0){sk.next=600;spawnRow()}
 const dir=(keys.ArrowRight||on.includes('▶')?1:0)-(keys.ArrowLeft||on.includes('◀')?1:0);
 sk.lean=dir;sk.x=Math.max(-700,Math.min(700,sk.x+dir*(520+save.turn*80)*t));
 for(const k in sk.a)sk.a[k]-=t;
@@ -220,40 +236,68 @@ for(const o of sk.obs){const was=o.z;o.z-=m;
 if(o.k==='coin'&&o.z<500&&Math.abs(o.x-sk.x)<save.magnet*60){o.x+=(sk.x-o.x)*8*t;o.h+=(sk.h-o.h)*8*t}
 if(was>0&&o.z<=0){const dx=Math.abs(o.x-sk.x);
 if(o.k==='coin'){if(dx<60&&Math.abs(sk.h-o.h)<110){o.got=true;save.coins+=5;sk.earned+=5;keep()}}
-else if(o.k==='ramp'){if(dx<90&&sk.h<20){sk.v=1100+save.jump*60;sk.h=1;say('Big air!')}}
-else if(dx<55&&sk.h<(o.k==='tree'?140:45)&&sk.safe<=0){sk.lives--;sk.safe=1.2;say('Crash!')}}}
-sk.obs=sk.obs.filter(o=>o.z>-200&&!o.got);
-if(sk.lives<=0||sk.time<=0){state='menu';held={};menu('Ski run over! +'+sk.earned+' coins')}
+else if(o.k==='ramp'){if(dx<90&&sk.h<20){sk.v=1500+save.jump*60;sk.h=1;say('Big air!')}}
+else if(o.k==='boost'){if(dx<100&&sk.h<20){sk.v=2500+save.jump*80;sk.h=1;say('MEGA LAUNCH!')}}
+else if((o.k==='tree'||o.k==='rock')&&dx<55&&sk.h<(o.k==='tree'?140:45)&&sk.safe<=0){sk.lives--;sk.safe=1.2;say('Crash!')}}}
+sk.grinding=sk.h===0&&sk.obs.some(o=>o.k==='rail'&&o.z<=0&&o.z+o.len>0&&Math.abs(o.x-sk.x)<60);
+if(sk.grinding&&(sk.gt=(sk.gt||0)+t)>.15){sk.gt=0;save.coins+=2;sk.earned+=2;keep();say('Grinding! +2')}
+sk.obs=sk.obs.filter(o=>o.z+(o.len||0)>-200&&!o.got);
+if(sk.lives<=0||sk.time<=0)endSki()
 }
+function line(col,w,...p){x.strokeStyle=col;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.stroke()}
+function heart(a,b,col){x.fillStyle=col;x.beginPath();x.moveTo(a,b+9);x.bezierCurveTo(a-16,b-3,a-8,b-14,a,b-5);x.bezierCurveTo(a+8,b-14,a+16,b-3,a,b+9);x.fill()}
+function hearts(n){for(let i=0;i<save.hp;i++)heart(460-i*24,28,n>=i+1?'#e0202f':n>i?'#f58a92':'#8c96a8')}
+function stick(){
+const g=sk.a.Grab>0,s=sk.a.Star>0,air=sk.h>0,coat=ITEMS.s[1][save.skin][2];
+for(const d of[-14,14]){const y=g?16:30;
+x.fillStyle='#b3202e';x.beginPath();x.moveTo(d-5,y+24);x.lineTo(d-3,y-30);x.quadraticCurveTo(d,y-44,d+3,y-30);x.lineTo(d+5,y+24);x.fill();
+line('#fff',1.5,d,y-30,d,y+20);line('#222',6,d,y-4,d,y+6)}
+line('#17233f',5,-14,g?16:30,s?-26:-9,g?8:14,0,2,s?26:9,g?8:14,14,g?16:30);
+line(coat,8,0,2,0,-20);
+const hy=s?-34:air?-30:-6,hx=s?34:24;
+line('#17233f',4,-hx,hy,-10,-15,0,-18,10,-15,g?14:hx,g?14:hy);
+if(!s)for(const d of[-1,1])line('#555',2,d*hx,hy,d*(hx+8),30);
+dot('#f2c29b',0,-30,10);hatAt(0,-18,save.hat)}
 function skiDraw(){
-rect(grad('#3f7fd0','#cfe6ff'),0,0,480,720);dot('#fff3b0',400,80,36);
-for(const[a,w,h]of[[60,170,120],[250,190,170],[430,160,110]]){const p=a-sk.x*.05;tri('#8fabd4',p,225,w,h);tri('#fff',p,225-h*.65,w*.35,h*.35)}
-rect(grad('#dbeafa','#fff'),0,220,480,500);
-const proj=(wx,z)=>{const s=300/(z+300);return[240+(wx-sk.x*.9)*s,220+360*s,s]};
-for(let i=13;i>=0;i--){const z=i*220-sk.dist%220;if(z<-150)continue;
-const[,y,s]=proj(0,z);rect('#d3e6f8',0,y,480,30*s*s+1);
-for(const side of[-1000,-840,840,1000]){const[a,b,k]=proj(side,z);pine(a,b,k*1.2)}
-for(const side of[-750,750]){const[a,b,k]=proj(side,z);rect('#d93a4a',a-3*k,b-80*k,6*k,80*k);rect('#d93a4a',a,b-80*k,35*k,22*k)}}
-for(const o of[...sk.obs].sort((p,q)=>q.z-p.z)){if(o.z>2800)continue;
-const[a,b,s]=proj(o.x,o.z);
-if(o.k==='coin'){const y=b-(o.h+30)*s;dot('#c98a00',a,y,22*s);dot('#ffd84d',a,y,17*s);dot('#fff6c0',a-6*s,y-6*s,5*s)}
+const air=Math.min(1,sk.h/900);x.save();x.translate(240,360);x.rotate(Math.sin(performance.now()/700)*.16*air);x.scale(1+.22*air,1+.22*air);x.translate(-240,-360);
+rect(grad('#1f5fb0','#d9ecff'),0,0,480,720);dot('rgba(255,240,170,.35)',400,80,55);dot('#fff3b0',400,80,32);
+for(const[a,w,h]of[[60,170,130],[250,190,180],[430,160,120]]){const p=a-sk.x*.05;tri('#7f9cc8',p,225,w,h);
+x.fillStyle='#5f7dac';x.beginPath();x.moveTo(p,225-h);x.lineTo(p+w,225);x.lineTo(p+w*.2,225);x.fill();tri('#fff',p,225-h*.65,w*.35,h*.35)}
+const d0=sk.dist,c0=curve(d0),k0=(curve(d0+100)-c0)/100,e0=elev(d0),m0=slope(d0);
+const proj=(wx,z)=>{const s=300/(z+300),cx=curve(d0+z)-c0-k0*z,cy=elev(d0+z)-e0-m0*z;return[240+(wx+cx-sk.x*.9)*s,220+(360-cy)*s,s]};
+const list=[...sk.obs].filter(o=>o.z<=2800).sort((p,q)=>q.z-p.z),now=performance.now()/300;let j=0;
+for(let i=16;i>=0;i--){const z=i*200-d0%200,near=Math.max(z,-150),[fx,fy,fs]=proj(0,z+200),[nx,ny,ns]=proj(0,near);
+x.fillStyle=(Math.floor((d0+z)/200+.5)%2)?'#e4f0fc':'#f6faff';x.beginPath();x.moveTo(0,fy);x.lineTo(480,fy);x.lineTo(480,Math.max(ny,fy)+(i?2:200));x.lineTo(0,Math.max(ny,fy)+(i?2:200));x.fill();
+line('rgba(110,150,200,.35)',8*ns,fx-600*fs,fy,nx-600*ns,ny);line('rgba(110,150,200,.35)',8*ns,fx+600*fs,fy,nx+600*ns,ny);
+for(const side of[-1000,-820,820,1000]){const[a,b,k]=proj(side,near);x.save();x.translate(a,b);x.rotate(Math.sin(now+side+i)*.025);pine(0,0,k*1.2);x.restore()}
+for(;j<list.length&&list[j].z>=(i?z:-999);j++){const o=list[j];
+const[a,b,s]=proj(o.x,Math.max(o.z,-150));
+if(o.k==='coin'){const y=b-(o.h+30)*s;dot('#c98a00',a,y,22*s);dot('#ffd84d',a,y,17*s)}
 else if(o.k==='tree')pine(a,b,s*1.3);
-else if(o.k==='rock'){tri('#59616f',a,b,55*s,60*s);tri('#fff',a,b-35*s,22*s,25*s)}
-else{tri('#5f86c4',a,b,100*s,70*s);rect('#d93a4a',a-70*s,b-8*s,140*s,9*s)}}
-const px0=240+sk.x*.1,py0=540-sk.h*.5;
-dot('rgba(0,0,60,.15)',px0,560,26);
-x.save();x.translate(px0,py0);x.rotate((sk.lean||0)*.2);
-const turn=(k)=>sk.a[k]>0?(1-sk.a[k]/TR[k][0])*Math.PI*2:0;
-x.scale(1.7*Math.cos(turn('Spin')),1.7*Math.cos(turn('Flip')));
-if(sk.safe<=0||Math.floor(sk.safe*10)%2){hero(0,-6,save.skin,save.hat);
-if(sk.a.Star>0){rect('#f2c29b',-32,-4,64,6)}
-for(const n of[-12,8])rect('#d93a4a',n,sk.a.Grab>0?14:22,4,28);if(sk.a.Grab>0)rect('#f2c29b',14,6,7,14)}
+else if(o.k==='rock'){tri('#59616f',a,b,55*s,60*s);tri('#8a93a3',a-12*s,b,30*s,48*s);tri('#fff',a,b-35*s,22*s,25*s)}
+else if(o.k==='tunnel'){for(const[col,w]of[['#4a5366',90],['#6d788d',55],['#eef5ff',14]]){x.strokeStyle=col;x.lineWidth=w*s;x.beginPath();x.arc(a,b,(430+(w<20?45:0))*s,Math.PI,0);x.stroke()}}
+else if(o.k==='rail'){const[fa,fb,fs]=proj(o.x,o.z+o.len);
+for(const[p,q,k]of[[a,b,s],[fa,fb,fs]])line('#4a5366',9*k,p,q,p,q-30*k);
+line('#697489',Math.max(2,14*s),a,b-32*s,fa,fb-32*fs);line('#e8eef8',Math.max(1,4*s),a,b-36*s,fa,fb-36*fs)}
+else if(o.k==='boost'){rect('#12a5c4',a-100*s,b-22*s,200*s,26*s);for(const d of[0,28,56])line('#ffe14d',8*s,a-55*s,b-(8+d)*s,a,b-(38+d)*s,a+55*s,b-(8+d)*s)}
+else{tri('#7fa3d8',a,b,140*s,140*s);tri('#fff',a-28*s,b,84*s,104*s);rect('#d93a4a',a-100*s,b-12*s,200*s,14*s)}}}
+const lift=400*(1-Math.exp(-sk.h/700)),px0=240+sk.x*.1,py0=535-lift;
+x.fillStyle='rgba(20,40,80,.22)';x.beginPath();x.ellipse(px0,592,40-lift*.07,9-lift*.015,0,0,7);x.fill();
+if(sk.h===0)for(let i=0;i<10;i++)dot(sk.grinding?'#ffb300':'#fff',px0+Math.random()*60-30,580+Math.random()*30,Math.random()*4);
+snow(-(sk.bend||0)*900-(sk.lean||0)*60,260);
+x.save();x.translate(px0,py0+(sk.h?0:Math.sin(performance.now()/60)*1.5));x.rotate((sk.lean||0)*.3+(sk.bend||0)*.25);
+const turn=k=>sk.a[k]>0?(1-sk.a[k]/TR[k][0])*Math.PI*2:0;
+x.scale(1.6*Math.cos(turn('Spin')),1.6*Math.cos(turn('Flip')));
+if(sk.safe<=0||Math.floor(sk.safe*10)%2)stick();
 x.restore();
-if(save.pet>=0)drawPet(save.pet,px0-75,555-sk.h*.3);
-text(Math.ceil(sk.time)+'s',24,16,34,'left');text('Coins '+save.coins,18,16,60,'left');bar(314,24,150,sk.lives/save.hp);
+if(save.pet>=0)drawPet(save.pet,px0-75,565-lift*.6);
+x.restore();
+text(Math.ceil(sk.time)+'s',24,16,34,'left');text('Coins '+save.coins,18,16,60,'left');hearts(sk.lives);
+rect('#b3202e',180,10,120,40);x.font='700 18px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText('End run',240,36);
 if(sk.mt>0)text(sk.msg,28,240,150);
 BTN.forEach((k,i)=>{rect(Object.values(held).includes(k)?'#1f8a70':'#2f4a80',i*80+3,625,74,85);x.font='700 20px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText(k,i*80+40,674)});
 }
+function endSki(){state='menu';held={};menu('Ski run over! +'+sk.earned+' coins')}
 $('md').onclick=()=>{state='shop';$('menu').hidden=true;tab='Modes';shop('Game modes')};
 let last=performance.now();
 (function loop(now){
