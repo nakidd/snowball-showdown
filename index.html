@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snowball Showdown</title>
+<meta name="claude:search" content="Snowball Showdown is a simple cartoon shooter. Drag or use arrow keys to move while your character throws snowballs at waves of grumpy snowmen, and grab gifts for a triple shot.">
+<style>
+:root{box-sizing:border-box;--bg:#e8eef8;--ink:#17233f;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1730;--ink:#eef3ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1730;--ink:#eef3ff;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+canvas{max-width:96%;max-height:90%;aspect-ratio:2/3;height:720px;min-height:0;border-radius:14px;touch-action:none}
+p{margin:0;text-align:center;padding:0 12px}
+#shop,#menu{position:fixed;inset:0;margin:auto;width:min(86%,320px);height:max-content;max-height:90%;overflow:auto;background:var(--bg);border:3px solid #6f93c9;border-radius:14px;padding:16px;text-align:center}
+#shop[hidden],#menu[hidden]{display:none}
+#shop button,#menu button{display:block;width:100%;margin-top:10px;padding:12px;font:700 16px system-ui;border:0;border-radius:10px;background:#1f8a70;color:#fff}
+#shop button:disabled{opacity:.45}
+</style></head><body>
+<canvas id="c" width="480" height="720" aria-label="Game area"></canvas>
+<p>Drag or use the arrow keys to move. Snowballs throw themselves.</p>
+<div id="shop" hidden><h2 id="title"></h2><p id="info"></p><button id="gun"></button><button id="hp"></button><button id="next"></button><button id="back">Main menu</button></div>
+<div id="menu" hidden><h2 id="head"></h2><p id="stats"></p><button id="play"></button><button id="upg">Upgrades</button><button id="how">How to play</button><p id="help" hidden>Drag or use arrow keys to move. Knock out enough snowmen to clear the level. Gifts give a triple shot. A boss appears every 5th level.</p><button id="wipe">Start over from level 1</button></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),keys={};
+let best=0;try{best=+localStorage.getItem('best')||0}catch(e){}
+const fresh=()=>({level:1,coins:0,gun:1,hp:3});
+let save=fresh();try{save={...save,...JSON.parse(localStorage.getItem('save'))}}catch(e){}
+const keep=()=>{try{localStorage.setItem('save',JSON.stringify(save))}catch(e){}};
+const $=id=>document.getElementById(id);
+let bossDue,kills,need,state='menu',px,py,shots,foes,gifts,score,lives,time,fire,spawn,triple,safe,overAt=0;
+function reset(){px=240;py=640;shots=[];foes=[];gifts=[];score=0;lives=save.hp;kills=0;need=8+save.level*4;bossDue=save.level%5===0;keys.ArrowLeft=keys.ArrowRight=keys.ArrowUp=keys.ArrowDown=false;time=0;fire=0;spawn=0;triple=0;safe=0}
+reset();
+let drag=null;
+c.addEventListener('pointerdown',e=>{
+if(state==='shop')return;
+if(state!=='play')return;
+drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)});
+c.addEventListener('pointermove',e=>{if(!drag||state!=='play')return;
+const k=480/c.clientWidth;px+=(e.clientX-drag[0])*k;py+=(e.clientY-drag[1])*k;drag=[e.clientX,e.clientY]});
+c.addEventListener('pointerup',()=>drag=null);
+c.addEventListener('pointercancel',()=>drag=null);
+addEventListener('keydown',e=>{keys[e.key]=true;
+if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault();
+});
+addEventListener('keyup',e=>keys[e.key]=false);
+const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
+function update(t){
+time+=t;fire-=t;spawn-=t;triple-=t;safe-=t;
+px+=(!!keys.ArrowRight-!!keys.ArrowLeft)*360*t;py+=(!!keys.ArrowDown-!!keys.ArrowUp)*360*t;
+px=Math.max(24,Math.min(456,px));py=Math.max(80,Math.min(690,py));
+if(fire<=0){const g=save.gun;fire=Math.max(.1,.26-g*.02);
+for(const d of triple>0?[-140,0,140]:[0])for(const o of g>2?[-10,10]:[0])shots.push({x:px+o,y:py-28,vx:d,dmg:1+Math.floor(g/4)})}
+if(spawn<=0){const L=save.level;spawn=Math.max(.3,1.15-L*.09);
+const big=L>1&&Math.random()<Math.min(.4,L*.06);
+foes.push({x:40+Math.random()*400,y:-40,r:big?36:22,hp:big?4+L:1+Math.floor((L-1)/3),v:(big?50:85)+L*14,p:Math.random()*7})}
+if(bossDue){bossDue=false;foes.push({x:240,y:-70,r:60,hp:30+save.level*6,v:22,p:0,boss:true})}
+for(const s of shots){s.y-=620*t;s.x+=s.vx*t}
+for(const f of foes){f.y+=f.v*t;f.x+=Math.sin(time*2+f.p)*50*t;
+for(const s of shots)if(!s.dead&&f.hp>0&&near(s,f,f.r+7)){s.dead=true;f.hp-=s.dmg;
+if(f.hp<=0){kills++;score+=f.r>30?50:10;if(Math.random()<.08)gifts.push({x:f.x,y:f.y})}}
+if(f.hp>0&&near(f,{x:px,y:py},f.r+18)){if(!f.boss)f.hp=0;if(safe<=0){lives--;safe=1.2}}
+if(f.boss&&f.y>780)f.y=-70;
+if(f.hp>0&&!f.boss&&f.y>750){f.hp=0;score=Math.max(0,score-5)}}
+for(const g of gifts){g.y+=130*t;if(near(g,{x:px,y:py},36)){g.got=true;triple=7}}
+shots=shots.filter(s=>!s.dead&&s.y>-20);foes=foes.filter(f=>f.hp>0);gifts=gifts.filter(g=>!g.got&&g.y<740);
+if(lives<=0){state='menu';drag=null;best=Math.max(best,score);try{localStorage.setItem('best',best)}catch(e){}menu('Frozen! Try again')}
+else if(kills>=need&&!foes.some(f=>f.boss)){const pay=20+save.level*15+(save.level%5?0:100);save.coins+=pay;save.level++;keep();
+best=Math.max(best,score);state='shop';drag=null;shop('Level cleared! +'+pay+' coins')}
+}
+function shop(title){
+const gc=save.gun*40,hc=(save.hp-2)*35;
+$('shop').hidden=false;if(title)$('title').textContent=title;
+$('info').textContent='You have '+save.coins+' coins';
+$('gun').textContent=save.gun<8?'Upgrade snowballs (level '+save.gun+'), '+gc+' coins':'Snowballs maxed';
+$('gun').disabled=save.gun>=8||save.coins<gc;
+$('hp').textContent=save.hp<8?'Add a heart (now '+save.hp+'), '+hc+' coins':'Hearts maxed';
+$('hp').disabled=save.hp>=8||save.coins<hc;
+$('next').textContent='Play level '+save.level;
+}
+$('gun').onclick=()=>{save.coins-=save.gun*40;save.gun++;keep();shop()};
+$('hp').onclick=()=>{save.coins-=(save.hp-2)*35;save.hp++;keep();shop()};
+function start(){$('shop').hidden=$('menu').hidden=true;reset();state='play'}
+function menu(head){state='menu';$('shop').hidden=true;$('menu').hidden=false;$('head').textContent=head;
+$('stats').textContent='Coins '+save.coins+', best score '+best;$('play').textContent='Play level '+save.level}
+$('next').onclick=$('play').onclick=start;
+$('upg').onclick=()=>{state='shop';$('menu').hidden=true;shop('Upgrades')};
+$('back').onclick=()=>menu('Snowball Showdown');
+$('how').onclick=()=>$('help').hidden=!$('help').hidden;
+$('wipe').onclick=()=>{save=fresh();keep();reset();menu('Snowball Showdown')};
+menu('Snowball Showdown');
+function dot(col,a,b,r){x.fillStyle=col;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function rect(col,a,b,w,h){x.fillStyle=col;x.fillRect(a,b,w,h)}
+function text(s,size,a,b,al){x.font='700 '+size+'px system-ui';x.textAlign=al||'center';x.fillStyle='#17233f';x.fillText(s,a,b)}
+function draw(){
+rect('#dbe9fb',0,0,480,720);
+for(let i=0;i<24;i++)dot('#fff',(i*137)%480,(i*89+time*60)%720,4);
+for(const s of shots){dot('#6f93c9',s.x,s.y,8);dot('#fff',s.x,s.y,6)}
+for(const f of foes){const r=f.r;
+dot('#8aa6d1',f.x,f.y,r+2);dot('#fff',f.x,f.y,r);
+rect('#17233f',f.x-r*.7,f.y-r-10,r*1.4,10);
+dot('#17233f',f.x-r*.35,f.y-r*.15,3);dot('#17233f',f.x+r*.35,f.y-r*.15,3);
+rect('#f08a24',f.x-3,f.y+2,6,r*.5);}
+for(const g of gifts){rect('#d93a4a',g.x-15,g.y-15,30,30);rect('#ffd84d',g.x-3,g.y-15,6,30);rect('#ffd84d',g.x-15,g.y-3,30,6)}
+if(safe<=0||Math.floor(safe*10)%2){
+rect('#1f8a70',px-17,py-4,34,32);dot('#f2c29b',px,py-14,15);
+rect('#d93a4a',px-16,py-32,32,11);dot('#fff',px,py-34,6);
+dot('#17233f',px-5,py-14,2.5);dot('#17233f',px+5,py-14,2.5)}
+text('Level '+save.level+' ⛄ '+Math.min(kills,need)+'/'+need,22,16,34,'left');text('Coins '+save.coins,18,16,60,'left');text('♥'.repeat(Math.max(0,lives)),28,464,36,'right');
+}
+let last=performance.now();
+(function loop(now){
+const t=Math.min((now-last)/1000||0,.033);last=now;
+if(state==='play')update(t);
+draw();requestAnimationFrame(loop);
+})(last);
+</script></body></html>
